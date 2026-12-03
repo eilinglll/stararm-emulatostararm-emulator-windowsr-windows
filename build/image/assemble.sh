@@ -170,7 +170,7 @@ for dest in "$STAGING/fstab.stararm" "$STAGING/system/etc/fstab.stararm"; do
   mkdir -p "$(dirname "$dest")"
   printf '%s\n' \
     '# <src>   <mnt_point> <type> <mount_flags> <fs_mgr_flags>' \
-    '/dev/nvme1n1 /data      ext4   defaults     wait,formattable,check,latemount' \
+    '/dev/block/nvme1n1 /data ext4 defaults wait,formattable,check,latemount' \
     > "$dest"
 done
 # AOSP system/core/rootdir/init.rc 只有 import /init.${ro.hardware}.rc，mount_all 必须由
@@ -254,6 +254,10 @@ on post-fs-data
     start stararm.probe
 
 on late-fs
+    # /metadata 与 /cache 必须可写：单分区根会被 init 重挂只读，二者落在根上会 EROFS，
+    # 导致 keystore2/vold/tombstoned 反复崩溃（updatable_crashing → flags_health_check 死循环）。
+    mount tmpfs tmpfs /metadata
+    mount tmpfs tmpfs /cache
     mount_all /fstab.stararm --late
 
 on property:sys.boot_completed=1
